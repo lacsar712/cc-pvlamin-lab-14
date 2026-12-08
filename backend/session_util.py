@@ -34,7 +34,14 @@ def _token_from(request) -> str | None:
     try:
         headers = request.headers
         if hasattr(headers, "get"):
-            return _norm_token(headers.get(TOKEN_HDR) or headers.get(TOKEN_HDR.lower()))
+            # Falcon 3 会把 header 键规范成全大写（X-PVLAMIN-TOKEN），大小写不敏感兜底
+            t = _norm_token(
+                headers.get(TOKEN_HDR)
+                or headers.get(TOKEN_HDR.lower())
+                or headers.get(TOKEN_HDR.upper())
+            )
+            if t:
+                return t
     except Exception:
         pass
     return None

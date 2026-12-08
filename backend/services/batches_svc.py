@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from db import audit, connect, now_iso
+from services import formal_lock
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
@@ -61,17 +62,29 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     old = get_item(item_id)
     if not old:
         raise ValueError("记录不存在")
+    # PV14：正式层压批禁回改试压。命中即先把回改意图沉旁路账册（独立事务），
+    # 再抛拒因；下方正式席事务因异常整体回滚，主边批档与血缘边零回改。
+    # 争用双回改由 SQLite 写锁串行，两路都会走到该判定并各自被拒、各留影子票。
+    formal_lock.reject_if_rollback(old, status, actor)
     with connect() as conn:
         conn.execute(
             "UPDATE lamin_batch SET status=?, updated_at=? WHERE id=?",
             (status, now_iso(), item_id),
         )
+        if status == formal_lock.FORMAL_STATUS:
+            # 升正：主边批档与正式链血缘边同写
+            formal_lock.write_formal_edge(conn, item_id, old["batch_no"], actor)
         conn.commit()
     audit("lamin_batch", item_id, "status", transition_note("lamin_batch", str(old.get("status")), status), actor)
     item = get_item(item_id)
     if not item:
         raise ValueError("记录不存在")
     return item
+
+
+def formal_lock_detail(item_id: int) -> dict[str, Any]:
+    """批详情正式锁：锁态、最近拒因、累计回改试压意图次数。"""
+    return formal_lock.batch_detail(item_id)
 
 
 def search_keyword(kw: str) -> list[dict[str, Any]]:

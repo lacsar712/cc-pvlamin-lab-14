@@ -128,6 +128,13 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         except PermissionError:
             return json_bytes({"error": "未登录"}, 401) + (None, None, None)
         return json_bytes(gate.board()) + (None, None, None)
+    if method == "GET" and path == "/api/gate/formal-lock":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services.formal_lock import lock_board
+        return json_bytes(lock_board()) + (None, None, None)
 
     from services import API_MAP
     for slug, modname in API_MAP.items():
@@ -157,6 +164,21 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             except ValueError as e:
                 return json_bytes({"error": str(e)}, 400) + (None, None, None)
             return json_bytes({"item": item}) + (None, None, None)
+        if path.startswith(base + "/") and path.endswith("/formal-lock") and method == "GET":
+            try:
+                require_login(req)
+            except PermissionError:
+                return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+            if slug != "batches":
+                return json_bytes({"error": "not found"}, 404) + (None, None, None)
+            parts = path.strip("/").split("/")
+            # api/batches/{id}/formal-lock
+            try:
+                lock_id = int(parts[2])
+            except Exception:
+                return json_bytes({"error": "bad id"}, 400) + (None, None, None)
+            svc = import_module(f"services.{modname}")
+            return json_bytes(svc.formal_lock_detail(lock_id)) + (None, None, None)
         if path.startswith(base + "/") and path.endswith("/status") and method == "POST":
             try:
                 u = require_write(req)

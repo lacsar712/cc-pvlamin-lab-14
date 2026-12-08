@@ -86,6 +86,55 @@ window.PV = {
     el.innerHTML = "<table><thead><tr>" + keys.map(k => `<th>${k}</th>`).join("") + "</tr></thead><tbody>" +
       rows.map(r => "<tr>" + keys.map(k => `<td>${r[k] ?? ""}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
   },
+  async fetchFormalLock() {
+    return this.get("/api/gate/formal-lock");
+  },
+  lockBadge(locked, text) {
+    if (locked) return `<span class="lock-badge">${text || "正式锁"}</span>`;
+    return `<span class="lock-badge off">${text || "未上锁"}</span>`;
+  },
+  /* PV14 正式锁三显：层压正式列表 / 试压候补区 / 真空依赖卡片。
+     sections 可选 'formal' | 'trial' | 'vacuum'；缺省只渲染汇总徽条。 */
+  renderFormalLock(el, data, sections) {
+    if (!el || !data) return;
+    sections = sections || [];
+    const formal = data.formal_batches || [];
+    const trial = data.trial_bench || [];
+    const shadows = data.shadow_intents || [];
+    const deps = data.vacuum_dependencies || [];
+    let html = `<p>${this.lockBadge(true, "正式批 " + formal.length)}
+      <span class="lock-badge off">试压候补 ${trial.length}</span>
+      <span class="lock-badge denied">影子试压票 ${shadows.length}</span></p>`;
+    if (sections.includes("formal")) {
+      html += `<div class="lock-sub"><h3>层压正式列表（正式锁在挂，禁回改试压）</h3>`;
+      if (!formal.length) html += `<p class="muted">暂无正式批</p>`;
+      else html += `<table><thead><tr><th>batch_no</th><th>状态</th><th>签发链血缘</th><th>锁</th></tr></thead><tbody>` +
+        formal.map(r => `<tr class="locked-row"><td>${r.batch_no}</td><td>${r.status}</td><td>${r.edge_status || ""}</td><td>${this.lockBadge(true)}</td></tr>`).join("") +
+        `</tbody></table>`;
+      html += `</div>`;
+    }
+    if (sections.includes("trial")) {
+      html += `<div class="lock-sub"><h3>试压候补区（未升正，真空不可读）</h3>`;
+      if (!trial.length) html += `<p class="muted">暂无试压候补</p>`;
+      else html += `<table><thead><tr><th>batch_no</th><th>状态</th><th>徽</th></tr></thead><tbody>` +
+        trial.map(r => `<tr><td>${r.batch_no}</td><td>${r.status}</td><td><span class="lock-badge off">试压</span></td></tr>`).join("") +
+        `</tbody></table>`;
+      html += `</div>`;
+    }
+    if (sections.includes("vacuum")) {
+      html += `<div class="lock-sub"><h3>真空依赖卡片（只读正式层压集合，禁止双读引用）</h3>`;
+      if (!deps.length) html += `<p class="muted">暂无真空段记录</p>`;
+      else html += deps.map(d => {
+        const cls = d.readable ? "vac-dep" : "vac-dep blocked";
+        const state = d.readable
+          ? `<span class="vac-state">正式锁在挂 · 可读正式档</span>`
+          : `<span class="vac-state">阻断：${(d.blockers || []).join("；") || "未入正式集合"}</span>`;
+        return `<div class="${cls}">${d.vac_no} · 引用批 ${d.batch_no} · 真空态 ${d.status} ${state}</div>`;
+      }).join("");
+      html += `</div>`;
+    }
+    el.innerHTML = html;
+  },
   flash(msg, err) {
     const bar = document.getElementById("flash-bar");
     if (!bar) { alert(msg); return; }

@@ -32,3 +32,20 @@ th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
 .main-pad{padding-bottom:72px}
 .brand{font-weight:700;color:var(--accent);margin-right:8px}
 
+/* PV14 正式层压批锁 */
+.lock-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--accent);color:var(--accent);background:#3db8e818}
+.lock-badge.off{border-color:var(--muted);color:var(--muted);background:transparent}
+.lock-badge.denied{border-color:#d08a5a;color:#d08a5a;background:#d08a5a18}
+tr.locked-row td{background:#3db8e80d}
+.lock-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.lock-sub{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#00000022}
+.lock-sub h3{margin:0 0 8px;font-size:14px;color:var(--accent)}
+.vac-dep{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
+.vac-dep.blocked{border-color:#d08a5a}
+.vac-dep.blocked .vac-state{color:#d08a5a}
+.vac-state{font-weight:700}
+.detail-panel{border:1px solid var(--accent);border-radius:10px;padding:12px;margin-top:10px;background:#3db8e80d}
+button:disabled{opacity:.55;cursor:not-allowed}
+.deny-line{color:#d08a5a;font-size:13px;margin:6px 0}
+tr.clickable{cursor:pointer}
+

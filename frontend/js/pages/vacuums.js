@@ -5,8 +5,12 @@
   async function refresh() {
     const rows = await PV.get(api);
     PV.renderTable(document.getElementById("data-table"), rows.items || [], ["id", "status", "note"]);
-    const sum = await PV.get(api + "/summary");
+    const [sum, lock] = await Promise.all([
+      PV.get(api + "/summary"),
+      PV.fetchFormalLock(),
+    ]);
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
+    PV.renderFormalLock(document.getElementById("formal-lock-box"), lock, ["formal", "vacuum"]);
   }
   function bind() {
     PV.wireChrome();

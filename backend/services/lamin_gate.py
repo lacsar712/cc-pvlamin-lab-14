@@ -27,12 +27,14 @@ def snapshot(ref: str = "") -> dict[str, Any]:
             "detail": ("已有记录" if ok else "尚无记录") + (f" · 引用={ref}" if ref else ""),
         })
     from services.rules import rules_bundle
+    from services.formal_lock import lock_board
     return {
         "ref": ref,
         "pages": out,
         "rules": rules_bundle(),
+        "formal_lock": lock_board(),
         "readiness": {
-            "summary_zh": "联读齐套概览（基线占位，功能题再钉门闩）",
+            "summary_zh": "联读齐套概览（正式层压批锁在挂：禁回改试压，真空只读正式集合）",
             "checks": checks,
         },
     }
@@ -54,4 +56,5 @@ def triage() -> dict[str, Any]:
 def board() -> dict[str, Any]:
     t = triage()
     from services.rules import rules_bundle
-    return {"title": '光伏层压台', "triage": t, "chain": '玻璃到料 → 串焊排版 → 层压批 → 抽真空段 → 固化温区 → EL 检测 → 边框封装 → 出厂层压签', "rules": rules_bundle()}
+    from services.formal_lock import lock_board
+    return {"title": '光伏层压台', "triage": t, "chain": '玻璃到料 → 串焊排版 → 层压批 → 抽真空段 → 固化温区 → EL 检测 → 边框封装 → 出厂层压签', "rules": rules_bundle(), "formal_lock": lock_board()}

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from db import audit, connect, now_iso
+from services import formal_lock
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
@@ -32,6 +33,11 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
         raise ValueError("mbar不能为空")
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
+    # PV14：真空段只认正式层压集合；试压批与影子试压票都不是合法读引用，
+    # 禁止正式/试压两套读引用并行（防假绿）。
+    dep = batch_dependency(str(data.get("batch_no") or ""))
+    if not dep["readable"]:
+        raise ValueError("抽真空段仅可引用正式层压批：" + "；".join(dep["blockers"]))
     data["mbar"] = float(data["mbar"])
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
@@ -89,6 +95,47 @@ def summarize() -> dict[str, Any]:
         st = str(r.get("status") or "未知")
         by[st] = by.get(st, 0) + 1
     return {"title": "抽真空段", "total": len(rows), "by_status": by}
+
+
+def batch_dependency(batch_no: str) -> dict[str, Any]:
+    """真空依赖卡片：唯一读引用来自正式层压集合（formal_chain_edge）。
+
+    - 正式批：readable=True, source='formal', formal_locked=True；
+    - 试压批/无档批：readable=False，给出阻断文案，不得假绿；
+    - 正式批即便留有被拒回改的影子试压票，判定仍只来自正式档（无双读引用）。
+    """
+    formal_nos = formal_lock.formal_batch_nos()
+    locked = batch_no in formal_nos
+    blockers: list[str] = []
+    if not batch_no:
+        blockers.append("batch_no 为空，无法定位层压批")
+    elif locked:
+        return {
+            "batch_no": batch_no,
+            "readable": True,
+            "source": "formal",
+            "formal_locked": True,
+            "blockers": [],
+        }
+    else:
+        with connect() as conn:
+            row = conn.execute(
+                "SELECT status FROM lamin_batch WHERE batch_no=? ORDER BY id DESC LIMIT 1",
+                (batch_no,),
+            ).fetchone()
+        if not row:
+            blockers.append("层压批不存在，未入正式层压集合，禁止抽真空")
+        elif row["status"] == formal_lock.TRIAL_STATUS:
+            blockers.append("层压批仍为试压档，未升正，禁止抽真空")
+        else:
+            blockers.append(f"层压批状态={row['status']}，未挂正式链血缘边，禁止抽真空")
+    return {
+        "batch_no": batch_no,
+        "readable": False,
+        "source": "blocked",
+        "formal_locked": False,
+        "blockers": blockers,
+    }
 
 
 def page_bundle() -> dict[str, Any]:
